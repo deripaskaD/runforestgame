@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Побег от Тимохи</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0d12;font-family:'Trebuchet MS',Verdana,sans-serif;color:#eaf2fb;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{display:block;position:fixed;inset:0}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+#obj{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(8,12,20,.6);padding:6px 16px;border-radius:10px;font-size:15px;font-weight:700;color:#ffe27a;text-shadow:0 1px 3px #000;max-width:90vw;text-align:center}
+#notes{position:absolute;top:10px;left:12px;background:rgba(8,12,20,.6);padding:6px 12px;border-radius:10px;font-size:15px;font-weight:700}
+#notes b{color:#ffe27a}
+#stamWrap{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:180px;height:9px;background:rgba(0,0,0,.5);border:1px solid #44608a;border-radius:6px;overflow:hidden}
+#stam{height:100%;width:100%;background:linear-gradient(#7ee0a8,#2b9e6a);transition:width .1s}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:3px;background:rgba(255,255,255,.6)}
+#danger{position:absolute;inset:0;box-shadow:inset 0 0 180px 40px rgba(180,20,20,0);transition:box-shadow .2s;pointer-events:none}
+#hint{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);font-size:14px;font-weight:700;color:#cfe6ff;text-shadow:0 1px 3px #000;display:none}
+/* note reading modal */
+#read{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(4,6,10,.7)}
+#readCard{background:#ece3c8;color:#2a2218;width:min(440px,86vw);padding:26px 28px;border-radius:6px;transform:rotate(-1.2deg);box-shadow:0 14px 40px rgba(0,0,0,.6);font-family:'Comic Sans MS','Trebuchet MS',cursive}
+#readCard h3{margin:0 0 10px;font-size:16px;color:#7a2a1a}
+#readText{font-size:18px;line-height:1.5;white-space:pre-line}
+#readBtn{margin-top:18px;padding:9px 26px;font-size:16px;font-weight:700;border:none;border-radius:8px;background:#7a2a1a;color:#fff;cursor:pointer;font-family:inherit}
+/* jumpscare */
+#scare{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:#1a0808}
+#scareFace{font-size:40vh;line-height:1;animation:shake .12s infinite}
+#scareTxt{position:absolute;bottom:14%;left:0;right:0;text-align:center;font-size:30px;font-weight:800;color:#ffd24a;text-shadow:0 2px 6px #000}
+@keyframes shake{0%{transform:translate(-6px,4px) scale(1.02)}50%{transform:translate(6px,-4px) scale(1.06)}100%{transform:translate(-4px,-2px) scale(1.02)}}
+/* overlays: menu/win */
+.screen{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#16324a,#070b12)}
+.box{background:rgba(14,22,34,.92);border:2px solid #4a6a8a;border-radius:14px;padding:26px 32px;max-width:600px;text-align:center}
+.box h1{margin:0 0 4px;color:#ffe27a;letter-spacing:1px;font-size:30px}
+.box h2{margin:0 0 4px;color:#7ee0a8;font-size:24px}
+.box p{color:#bcd2e8;font-size:14px;line-height:1.5;margin:8px 0}
+.box .big{font-size:60px;margin:6px 0}
+.btn{margin-top:16px;padding:12px 40px;font-size:19px;font-weight:800;border-radius:10px;border:2px solid #ffe27a;background:#b8862b;color:#fff;cursor:pointer}
+.muted{font-size:12px;color:#88a;}
+/* touch controls */
+#touch{position:fixed;inset:0;z-index:11;pointer-events:none;display:none}
+#tstick{position:absolute;left:22px;bottom:22px;width:120px;height:120px;border-radius:60px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.07);pointer-events:auto}
+#tknob{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:22px;background:rgba(255,255,255,.35)}
+#tlook{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto}
+#trun{position:absolute;right:24px;bottom:40px;width:74px;height:74px;border-radius:37px;border:2px solid rgba(255,255,255,.4);background:rgba(40,90,150,.5);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="danger"></div>
+  <div id="obj"></div>
+  <div id="notes">📄 <b id="nCount">0</b> / 8 записок</div>
+  <div id="cross"></div>
+  <div id="hint"></div>
+  <div id="stamWrap"><div id="stam"></div></div>
+</div>
+
+<div id="touch">
+  <div id="tstick"><div id="tknob"></div></div>
+  <div id="tlook"></div>
+  <div id="trun">БЕГ</div>
+</div>
+
+<div id="read"><div id="readCard"><h3>✎ Записка</h3><div id="readText"></div><button id="readBtn">Дальше ▶</button></div></div>
+
+<div id="scare"><div id="scareFace">😈</div><div id="scareTxt">ТИМОХА ПОЙМАЛ! Бу!</div></div>
+
+<div id="menu" class="screen"><div class="box">
+  <h1>ПОБЕГ ОТ ТИМОХИ</h1>
+  <p>Тимоха-шалун заперся с тобой в ночном лесу! Собери <b>8 записок</b> деда, а потом беги к <b>яхте</b> и удери от Тимохи.</p>
+  <div class="big">🌲😈🌲</div>
+  <p class="muted">ПК: WASD — ходьба · мышь — осмотр (кликни, чтобы захватить курсор) · Shift — бег · E — взять записку<br>Телефон: левый джойстик — ходьба, правая половина — осмотр, кнопка БЕГ</p>
+  <button id="startBtn" class="btn">Играть</button>
+</div></div>
+
+<div id="win" class="screen" style="display:none"><div class="box">
+  <h2>🎉 ПОБЕГ УДАЛСЯ! 🎉</h2>
+  <div class="big">⛵🏃💨</div>
+  <p>Ты собрал все записки и уплыл с дедушкой на яхте! Тимоха остался махать с берега.</p>
+  <p class="muted" id="winTime"></p>
+  <button id="againBtn" class="btn">Ещё раз</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   SIM LAYER — pure game logic, NO three.js refs (unit-testable)
+   ============================================================ */
+const CFG={
+ world:118,            // half-extent of forest (square)
+ treeCount:170,
+ noteCount:8,
+ playerR:1.4,
+ walk:7.0, run:11.5,
+ staminaMax:100, staminaDrain:34, staminaRegen:18,
+ pickupR:3.2,
+ enemyBase:3.2, enemyPerNote:0.62,   // speed grows with notes
+ enemyCatch:2.4,
+ enemySpawnDelay:5,    // seconds before Timokha activates
+ boatPos:{x:0,z:-112}, // grandpa's yacht at the river (north edge)
+ boatReach:6
+};
+let RNG=12345;function rng(){RNG=(RNG*1103515245+12345)&0x7fffffff;return RNG/0x7fffffff}
+function rr(a,b){return a+rng()*(b-a)}
+const NOTE_TEXTS=[
+ "Тимоха опять съел все дедушкины пирожки!",
+ "Не смотри ему в глаза слишком долго... он стесняется и злится.",
+ "Дед готовит яхту у реки на севере. Не опаздывай!",
+ "Тимоха боится огурцов. Жаль, у нас их нет.",
+ "Беги зигзагом — Тимоха неуклюжий и врезается в ёлки.",
+ "Кто-то нацарапал: «БУ!» Очень страшно. Почти.",
+ "Если устанешь бежать — отдышись за деревом.",
+ "Последняя записка! Теперь гони к яхте со всех ног!"
+];
+function dist2(ax,az,bx,bz){const dx=ax-bx,dz=az-bz;return dx*dx+dz*dz}
+function newWorld(seed){RNG=seed>>>0||1;
+ const trees=[];let tries=0;
+ while(trees.length<CFG.treeCount&&tries++<4000){
+  const x=rr(-CFG.world,CFG.world),z=rr(-CFG.world,CFG.world);
+  if(dist2(x,z,0,0)<100)continue;                 // keep spawn clear
+  if(dist2(x,z,CFG.boatPos.x,CFG.boatPos.z)<260)continue; // keep boat area clear
+  let ok=true;for(const t of trees)if(dist2(x,z,t.x,t.z)<64){ok=false;break}
+  if(ok)trees.push({x,z,s:rr(.8,1.5),rot:rr(0,6.28)});
+ }
+ const notes=[];tries=0;
+ while(notes.length<CFG.noteCount&&tries++<3000){
+  const x=rr(-CFG.world+10,CFG.world-10),z=rr(-CFG.world+10,CFG.world-10);
+  if(dist2(x,z,0,0)<400)continue;                 // not too close to spawn
+  let ok=true;for(const n of notes)if(dist2(x,z,n.x,n.z)<900){ok=false;break}
+  for(const t of trees)if(dist2(x,z,t.x,t.z)<16){ok=false;break}
+  if(ok)notes.push({x,z,taken:false,text:NOTE_TEXTS[notes.length%NOTE_TEXTS.length]});
+ }
+ return{trees,notes}}
+function newState(seed){const w=newWorld(seed);
+ return{phase:"play",seed,trees:w.trees,notes:w.notes,
+  player:{x:0,z:0,yaw:0,pitch:0,stamina:CFG.staminaMax},
+  enemy:{x:0,z:CFG.world-6,active:false,vis:0},
+  collected:0,boatActive:false,time:0,enemyTimer:0,danger:0,caughtFlash:0,
+  readIndex:-1}}
+/* collide a point against trees + world bounds; returns [x,z] */
+function collide(x,z){
+ const W=CFG.world-2;
+ if(x<-W)x=-W;if(x>W)x=W;if(z<-W)z=-W;if(z>W)z=W;
+ for(const t of S.trees){const m=CFG.playerR+1.1*t.s;const d2=dist2(x,z,t.x,t.z);
+  if(d2<m*m){if(d2>0.0001){const d=Math.sqrt(d2);x=t.x+(x-t.x)/d*m;z=t.z+(z-t.z)/d*m}else{x=t.x+m;z=t.z}}}
+ return[x,z]}
+let S=null;
+/* main simulation step. inp:{fwd,strafe,run,lookYaw,lookPitch,interact} dt in seconds */
+function simStep(inp,dt){
+ if(S.phase!=="play")return;
+ S.time+=dt;
+ const p=S.player;
+ p.yaw+=inp.lookYaw;p.pitch=Math.max(-1.3,Math.min(1.3,p.pitch+inp.lookPitch));
+ /* movement */
+ let mag=Math.hypot(inp.fwd,inp.strafe);
+ const running=inp.run&&p.stamina>1&&mag>0.1;
+ const spd=running?CFG.run:CFG.walk;
+ if(mag>1){inp.fwd/=mag;inp.strafe/=mag;mag=1}
+ if(mag>0.05){
+  const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw);
+  // forward is -z when yaw 0; standard FPS basis
+  const dx=(inp.strafe*cos - inp.fwd*sin)*spd*dt;
+  const dz=(inp.strafe*sin + inp.fwd*cos)*spd*dt;
+  const[nx,nz]=collide(p.x+dx,p.z+dz);p.x=nx;p.z=nz;
+ }
+ {const c=collide(p.x,p.z);p.x=c[0];p.z=c[1];}  // always keep in bounds / out of trunks
+ if(running)p.stamina=Math.max(0,p.stamina-CFG.staminaDrain*dt);
+ else p.stamina=Math.min(CFG.staminaMax,p.stamina+CFG.staminaRegen*dt);
+ /* pickups */
+ let near=-1,nd=CFG.pickupR*CFG.pickupR;
+ for(let i=0;i<S.notes.length;i++){const n=S.notes[i];if(n.taken)continue;const d=dist2(p.x,p.z,n.x,n.z);if(d<nd){nd=d;near=i}}
+ S.nearNote=near;
+ if(near>=0){const n=S.notes[near];n.taken=true;S.collected++;S.readIndex=near;S.phase="read";
+  if(S.collected>=CFG.noteCount){S.boatActive=true}}
+ /* enemy */
+ const e=S.enemy;S.enemyTimer+=dt;
+ if(!e.active&&(S.enemyTimer>CFG.enemySpawnDelay||S.collected>0))e.active=true;
+ if(e.active){
+  const espd=CFG.enemyBase+S.collected*CFG.enemyPerNote;
+  const a=Math.atan2(p.x-e.x,p.z-e.z);  // toward player (x,z basis)
+  // slight wander so he's not laser-perfect
+  const wob=Math.sin(S.time*1.7)*0.12;
+  e.x+=Math.sin(a+wob)*espd*dt;e.z+=Math.cos(a+wob)*espd*dt;
+  const d=Math.sqrt(dist2(p.x,p.z,e.x,e.z));
+  S.danger=Math.max(0,Math.min(1,(28-d)/26));
+  if(d<CFG.enemyCatch){onCaught()}
+ }
+ /* win: reached boat after all notes */
+ if(S.boatActive){const db=Math.sqrt(dist2(p.x,p.z,CFG.boatPos.x,CFG.boatPos.z));
+  if(db<CFG.boatReach){S.phase="win"}}
+}
+function onCaught(){S.phase="caught";S.caughtFlash=1.4;
+ // respawn player near center, push enemy far, keep notes
+ const p=S.player,e=S.enemy;
+ p.x=rr(-8,8);p.z=rr(-8,8);p.stamina=CFG.staminaMax;
+ e.x=Math.sin(rng()*6.28)*(CFG.world-8);e.z=Math.cos(rng()*6.28)*(CFG.world-8);
+ e.active=false;S.enemyTimer=0;S.danger=0;
+}
+function closeRead(){if(S.phase==="read")S.phase="play"}
+/* ============================================================
+   RENDER LAYER — three.js
+   ============================================================ */
+const canvas=document.getElementById("c");
+let renderer,scene,camera,flash,treeTrunks,treeFoliage,noteMeshes=[],noteBeams=[],timoha,boat,boatBeam,ground,worldGroup;
+const EYE=3.6;
+function initThree(){
+ renderer=new THREE.WebGLRenderer({canvas,antialias:false});
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+ renderer.setSize(innerWidth,innerHeight);
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0x10131c);
+ scene.fog=new THREE.FogExp2(0x10131c,0.042);
+ camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.1,400);
+ scene.add(new THREE.AmbientLight(0x5a6a86,0.7));
+ const hemi=new THREE.HemisphereLight(0x404a66,0x10140c,0.5);scene.add(hemi);
+ const moon=new THREE.DirectionalLight(0x8fa8d8,0.35);moon.position.set(40,80,20);scene.add(moon);
+ /* flashlight attached to camera */
+ flash=new THREE.SpotLight(0xfff2d0,2.2,60,0.6,0.5,1.2);
+ flash.position.set(0,0,0);camera.add(flash);
+ flash.target.position.set(0,0,-1);camera.add(flash.target);
+ scene.add(camera);
+ buildWorld();
+}
+function buildWorld(){
+ worldGroup=new THREE.Group();scene.add(worldGroup);noteMeshes=[];noteBeams=[];
+ /* ground */
+ const gmat=new THREE.MeshLambertMaterial({color:0x24301c});
+ ground=new THREE.Mesh(new THREE.PlaneGeometry(CFG.world*2.4,CFG.world*2.4),gmat);
+ ground.rotation.x=-Math.PI/2;worldGroup.add(ground);
+ /* trees (instanced) */
+ const trunkGeo=new THREE.CylinderGeometry(0.45,0.7,7,6);trunkGeo.translate(0,3.5,0);
+ const folGeo=new THREE.ConeGeometry(3.2,9,7);folGeo.translate(0,9.5,0);
+ treeTrunks=new THREE.InstancedMesh(trunkGeo,new THREE.MeshLambertMaterial({color:0x5a3f28}),S.trees.length);
+ treeFoliage=new THREE.InstancedMesh(folGeo,new THREE.MeshLambertMaterial({color:0x2c5a32}),S.trees.length);
+ const mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),pos=new THREE.Vector3();
+ for(let i=0;i<S.trees.length;i++){const t=S.trees[i];q.setFromAxisAngle(new THREE.Vector3(0,1,0),t.rot);
+  sc.set(t.s,t.s*rr(.9,1.2),t.s);pos.set(t.x,0,t.z);mtx.compose(pos,q,sc);
+  treeTrunks.setMatrixAt(i,mtx);treeFoliage.setMatrixAt(i,mtx);}
+ treeTrunks.instanceMatrix.needsUpdate=treeFoliage.instanceMatrix.needsUpdate=true;
+ worldGroup.add(treeTrunks);worldGroup.add(treeFoliage);
+ /* notes */
+ const paperMat=new THREE.MeshBasicMaterial({color:0xfff3c0,side:THREE.DoubleSide});
+ const beamMat=new THREE.MeshBasicMaterial({color:0xffe27a,transparent:true,opacity:0.16});
+ for(const n of S.notes){
+  const g=new THREE.Group();
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,3,5),new THREE.MeshLambertMaterial({color:0x6a4a30}));pole.position.y=1.5;g.add(pole);
+  const paper=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.7),paperMat);paper.position.y=3.2;g.add(paper);
+  g.position.set(n.x,0,n.z);worldGroup.add(g);noteMeshes.push({g,paper});
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,40,6,1,true),beamMat);beam.position.set(n.x,20,n.z);worldGroup.add(beam);noteBeams.push(beam);
+ }
+ /* Timokha — goofy kid monster */
+ timoha=new THREE.Group();
+ const skin=new THREE.MeshLambertMaterial({color:0x8a6a9a});
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(1.5,2.0,4.6,10),new THREE.MeshLambertMaterial({color:0x3a2f4a}));body.position.y=3;timoha.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(2.1,14,12),skin);head.position.y=6.4;timoha.add(head);
+ for(const sx of[-0.85,0.85]){const eye=new THREE.Mesh(new THREE.SphereGeometry(0.62,10,8),new THREE.MeshBasicMaterial({color:0xffffff}));eye.position.set(sx,6.7,1.7);timoha.add(eye);
+  const pup=new THREE.Mesh(new THREE.SphereGeometry(0.27,8,8),new THREE.MeshBasicMaterial({color:0x101018}));pup.position.set(sx,6.7,2.2);timoha.add(pup);}
+ const mouth=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.5,0.3),new THREE.MeshBasicMaterial({color:0x101018}));mouth.position.set(0,5.4,1.9);timoha.add(mouth);
+ for(const sx of[-1.6,1.6]){const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,3.4,6),new THREE.MeshLambertMaterial({color:0x3a2f4a}));arm.position.set(sx,3.6,0);arm.rotation.z=sx>0?-0.5:0.5;timoha.add(arm)}
+ worldGroup.add(timoha);
+ /* boat (hidden until active) */
+ boat=new THREE.Group();
+ const hull=new THREE.Mesh(new THREE.BoxGeometry(10,2.4,4.4),new THREE.MeshLambertMaterial({color:0x8a5a30}));hull.position.y=1.4;boat.add(hull);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(4,2.4,3.2),new THREE.MeshLambertMaterial({color:0xe8e0d0}));cabin.position.set(-1,3.6,0);boat.add(cabin);
+ const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,8,6),new THREE.MeshLambertMaterial({color:0x6a4a30}));mast.position.set(2,5,0);boat.add(mast);
+ const sail=new THREE.Mesh(new THREE.PlaneGeometry(4,5),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));sail.position.set(2,5,0.1);boat.add(sail);
+ boatBeam=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.4,60,8,1,true),new THREE.MeshBasicMaterial({color:0x7ee0a8,transparent:true,opacity:0.2}));boatBeam.position.y=30;boat.add(boatBeam);
+ boat.position.set(CFG.boatPos.x,0,CFG.boatPos.z);boat.visible=false;worldGroup.add(boat);
+}
+function syncRender(){
+ const p=S.player;
+ camera.position.set(p.x,EYE,p.z);
+ const cp=Math.cos(p.pitch);
+ const fx=-Math.sin(p.yaw)*cp, fy=Math.sin(p.pitch), fz=Math.cos(p.yaw)*cp;
+ camera.lookAt(p.x+fx,EYE+fy,p.z+fz);
+ /* notes pulse + hide taken */
+ for(let i=0;i<S.notes.length;i++){const n=S.notes[i],nm=noteMeshes[i];
+  if(n.taken){nm.g.visible=false;noteBeams[i].visible=false}
+  else{nm.paper.lookAt(p.x,nm.g.position.y+3.2,p.z);nm.g.position.y=Math.sin(tNow*2+i)*0.15;
+   nm.paper.material.color.setHSL(0.13,1,0.6+Math.sin(tNow*4+i)*0.12)}}
+ /* enemy */
+ timoha.position.set(S.enemy.x,Math.sin(tNow*3)*0.3,S.enemy.z);
+ timoha.rotation.y=Math.atan2(p.x-S.enemy.x,p.z-S.enemy.z);
+ timoha.visible=S.enemy.active||S.phase==="caught";
+ /* boat */
+ boat.visible=S.boatActive;
+ if(S.boatActive){boatBeam.material.opacity=0.14+Math.sin(tNow*3)*0.08}
+ renderer.render(scene,camera);
+}
+/* ============================ AUDIO ============================ */
+let AC=null;function snd(f,d,type,v){try{AC=AC||new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.value=v||0.05;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+/* ============================ INPUT ============================ */
+const keys=new Set();
+addEventListener("keydown",e=>{keys.add(e.code);if(["KeyW","KeyS","KeyA","KeyD","Space","ShiftLeft","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault()});
+addEventListener("keyup",e=>keys.delete(e.code));
+let lookYaw=0,lookPitch=0;const SENS=0.0022;
+canvas.addEventListener("click",()=>{if(S&&S.phase==="play"&&!isTouch)canvas.requestPointerLock&&canvas.requestPointerLock()});
+addEventListener("mousemove",e=>{if(document.pointerLockElement===canvas){lookYaw+=-e.movementX*SENS;lookPitch+=-e.movementY*SENS}});
+/* touch */
+const isTouch=matchMedia("(pointer:coarse)").matches;
+const joy={on:false,id:-1,dx:0,dy:0};let runBtn=false;const lookT={id:-1,lx:0,ly:0};
+if(isTouch){
+ const st=document.getElementById("tstick"),kn=document.getElementById("tknob"),lk=document.getElementById("tlook"),rb=document.getElementById("trun");
+ st.addEventListener("touchstart",e=>{const t=e.changedTouches[0];joy.on=true;joy.id=t.identifier;e.preventDefault()},{passive:false});
+ lk.addEventListener("touchstart",e=>{const t=e.changedTouches[0];lookT.id=t.identifier;lookT.lx=t.clientX;lookT.ly=t.clientY;e.preventDefault()},{passive:false});
+ rb.addEventListener("touchstart",e=>{runBtn=true;e.preventDefault()},{passive:false});
+ rb.addEventListener("touchend",e=>{runBtn=false;e.preventDefault()},{passive:false});
+ addEventListener("touchmove",e=>{for(const t of e.changedTouches){
+   if(t.identifier===joy.id){const r=st.getBoundingClientRect(),cx=r.left+60,cy=r.top+60;let dx=t.clientX-cx,dy=t.clientY-cy;const m=Math.hypot(dx,dy)||1,cl=Math.min(m,46);dx=dx/m*cl;dy=dy/m*cl;joy.dx=dx/46;joy.dy=dy/46;kn.style.left=(38+dx)+"px";kn.style.top=(38+dy)+"px"}
+   if(t.identifier===lookT.id){lookYaw+=-(t.clientX-lookT.lx)*0.005;lookPitch+=-(t.clientY-lookT.ly)*0.005;lookT.lx=t.clientX;lookT.ly=t.clientY}}
+  e.preventDefault()},{passive:false});
+ addEventListener("touchend",e=>{for(const t of e.changedTouches){if(t.identifier===joy.id){joy.on=false;joy.dx=joy.dy=0;kn.style.left="38px";kn.style.top="38px"}if(t.identifier===lookT.id)lookT.id=-1}},{passive:false});
+}
+function gatherInput(){
+ let fwd=0,strafe=0,run=false;
+ if(keys.has("KeyW")||keys.has("ArrowUp"))fwd+=1;
+ if(keys.has("KeyS")||keys.has("ArrowDown"))fwd-=1;
+ if(keys.has("KeyD")||keys.has("ArrowRight"))strafe+=1;
+ if(keys.has("KeyA")||keys.has("ArrowLeft"))strafe-=1;
+ if(keys.has("ShiftLeft")||keys.has("ShiftRight"))run=true;
+ if(joy.on){strafe+=joy.dx;fwd+=-joy.dy}
+ if(runBtn)run=true;
+ const inp={fwd,strafe,run,lookYaw,lookPitch,interact:keys.has("KeyE")};
+ lookYaw=0;lookPitch=0;return inp}
+/* ============================ HUD / SCREENS ============================ */
+const elObj=document.getElementById("obj"),elN=document.getElementById("nCount"),elStam=document.getElementById("stam"),
+ elDanger=document.getElementById("danger"),elHint=document.getElementById("hint"),
+ elHud=document.getElementById("hud"),elTouch=document.getElementById("touch"),
+ elMenu=document.getElementById("menu"),elWin=document.getElementById("win"),
+ elRead=document.getElementById("read"),elReadText=document.getElementById("readText"),
+ elScare=document.getElementById("scare"),elScareTxt=document.getElementById("scareTxt");
+function updateHUD(){
+ elN.textContent=S.collected;
+ elObj.textContent=S.boatActive?"⛵ Беги к дедушкиной яхте! (ищи зелёный луч)":"📄 Найди 8 записок деда в лесу";
+ elStam.style.width=S.player.stamina+"%";
+ elDanger.style.boxShadow="inset 0 0 180px 50px rgba(180,20,20,"+(S.danger*0.55).toFixed(2)+")";
+ if(S.danger>0.45&&Math.floor(tNow*4)%2===0)snd(70+S.danger*40,0.1,"sawtooth",0.03);
+ elHint.style.display=(S.nearNote>=0&&S.phase==="play")?"block":"none";
+ if(S.nearNote>=0)elHint.textContent="Подойди — записка возьмётся сама";
+}
+let prevPhase="menu";
+function syncPhase(){
+ if(S.phase===prevPhase)return;
+ // entering states
+ if(S.phase==="read"){elReadText.textContent='"'+S.notes[S.readIndex].text+'"';elRead.style.display="flex";if(document.exitPointerLock)document.exitPointerLock();snd(880,0.12,"triangle",0.05)}
+ else elRead.style.display="none";
+ if(S.phase==="caught"){elScare.style.display="flex";snd(120,0.5,"sawtooth",0.08);setTimeout(()=>snd(80,0.4,"square",0.07),120)}
+ else elScare.style.display="none";
+ if(S.phase==="win"){elWin.style.display="flex";elHud.style.display="none";document.getElementById("winTime").textContent="Время: "+S.time.toFixed(1)+" сек · попробуй быстрее!";snd(660,0.2,"triangle",0.06);setTimeout(()=>snd(880,0.3,"triangle",0.06),180)}
+ prevPhase=S.phase;
+}
+/* ============================ LOOP ============================ */
+let running=false,tNow=0,last=performance.now();
+function frame(now){requestAnimationFrame(frame);
+ let dt=(now-last)/1000;last=now;if(dt>0.05)dt=0.05;tNow+=dt;
+ if(!running){return}
+ const inp=gatherInput();
+ if(S.phase==="play")simStep(inp,dt);
+ else{lookYaw=0;lookPitch=0}
+ /* caught flash auto-resume */
+ if(S.phase==="caught"){S.caughtFlash-=dt;if(S.caughtFlash<=0){S.phase="play";prevPhase="x"}}
+ syncPhase();
+ if(running&&scene)syncRender();
+ if(S.phase==="play")updateHUD();
+}
+function startGame(){
+ S=newState((Math.random()*1e9)>>>0);
+ if(!scene)initThree();else rebuildWorld();
+ elMenu.style.display="none";elWin.style.display="none";elRead.style.display="none";elScare.style.display="none";
+ elHud.style.display="block";if(isTouch)elTouch.style.display="block";
+ prevPhase="play";running=true;
+ if(!isTouch)setTimeout(()=>{canvas.requestPointerLock&&canvas.requestPointerLock()},200);
+}
+function disposeGroup(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});}
+function rebuildWorld(){ // dispose old world group and rebuild for a fresh seed
+ if(worldGroup){scene.remove(worldGroup);disposeGroup(worldGroup)}
+ buildWorld();
+}
+window.addEventListener("resize",()=>{if(renderer){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}});
+document.getElementById("startBtn").onclick=startGame;
+document.getElementById("againBtn").onclick=startGame;
+document.getElementById("readBtn").onclick=()=>{closeRead();syncPhase();if(!isTouch)canvas.requestPointerLock&&canvas.requestPointerLock()};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
+</script>
+</body>
+</html>
